@@ -15,7 +15,7 @@ test.describe.serial("CPH CRM", () => {
     await page.screenshot({ path: "test-results/screens/today.png", fullPage: true });
   });
 
-  test("New intake with a live conflict hit creates the matter", async ({ page }) => {
+  test("New intake creates the matter", async ({ page }) => {
     await page.goto("/matters/new");
     await page.getByLabel("First name").fill("Test");
     await page.getByLabel("Last name(s)").fill("Cliente Nuevo");
@@ -29,22 +29,51 @@ test.describe.serial("CPH CRM", () => {
     // Suggest the existing contact so the opposing party isn't duplicated
     await page.getByRole("button", { name: /Marsh, Kevin/ }).click();
     await expect(page.getByText("existing contact")).toBeVisible();
-    // Live conflict check finds the existing opposing party
-    await expect(page.getByRole("link", { name: "Marsh, Kevin" })).toBeVisible();
-    await page.screenshot({ path: "test-results/screens/intake-conflict.png", fullPage: true });
     await page.getByRole("button", { name: "Next", exact: true }).click();
 
     await page.getByLabel("Flat fee", { exact: true }).fill("1500");
     await page.getByLabel("Payment received today").fill("500");
     await expect(page.getByText("$1,000.00")).toBeVisible();
     await page.getByRole("button", { name: "Next", exact: true }).click();
-    await page.getByRole("checkbox", { name: /I reviewed the client/ }).check();
     await page.getByRole("button", { name: "Create matter" }).click();
 
     await page.waitForURL(/\/matters\/[0-9a-f-]{36}$/);
     matterUrl = page.url();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Cliente Nuevo, Test — UD (Plaintiff)");
     await expect(page.getByText("$1,000.00").first()).toBeVisible();
+  });
+
+  test("Overview shows landlord/tenant names, pinned notes, latest contact and the change log", async ({ page }) => {
+    await page.goto(matterUrl);
+    // UD landlord / tenant names come from the intake parties
+    await expect(page.getByText("Landlord / owner")).toBeVisible();
+    await expect(page.getByText("Test Cliente Nuevo").first()).toBeVisible();
+    await expect(page.getByText("Kevin Marsh").first()).toBeVisible();
+    await expect(page.getByText("No calls or texts logged yet")).toBeVisible();
+
+    // Quick note, pinned to the top
+    await page.getByRole("textbox", { name: "What happened?" }).fill("Gate code is 4321");
+    await page.getByText("Pin to top of matter").click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await toast(page, "Saved to the timeline");
+    await expect(page.getByText("Pinned note")).toBeVisible();
+
+    // Logging a call fills "Latest contact"
+    await page.getByRole("button", { name: "Log call" }).click();
+    const dlg = page.getByRole("dialog");
+    await dlg.getByLabel("What happened?").fill("Client confirmed tenant still in unit");
+    await dlg.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("No calls or texts logged yet")).toBeHidden();
+    await expect(page.getByText("Client confirmed tenant still in unit")).toHaveCount(2); // latest-contact card + activity list
+
+    // Editing a detail field records exactly what changed
+    await page.getByRole("button", { name: "Edit" }).first().click();
+    const edit = page.getByRole("dialog");
+    await edit.getByLabel("Monthly rent").fill("1950");
+    await edit.getByRole("button", { name: "Save" }).click();
+    await page.getByRole("button", { name: "Changes", exact: true }).click();
+    await expect(page.getByText(/Monthly rent:/)).toContainText("$1,950.00");
+    await page.screenshot({ path: "test-results/screens/matter-overview.png", fullPage: true });
   });
 
   test("Stage, checklist, dates and payments update the matter", async ({ page }) => {
@@ -54,7 +83,7 @@ test.describe.serial("CPH CRM", () => {
 
     const first = page.getByRole("checkbox", { name: "Property address confirmed" });
     await first.check();
-    await expect(page.getByText(/1 of 9 done/)).toBeVisible();
+    await expect(page.getByText(/1 of 8 done/)).toBeVisible();
 
     await page.getByRole("link", { name: /^Dates/ }).click();
     await page.getByRole("button", { name: "Add date" }).first().click();
@@ -79,22 +108,17 @@ test.describe.serial("CPH CRM", () => {
     await toast(page, "Payment recorded");
     await expect(page.getByText("$750.00").first()).toBeVisible();
 
-    await page.getByRole("link", { name: /^Timeline/ }).click();
+    await page.getByRole("link", { name: /^Activity/ }).click();
     await expect(page.getByText(/Stage: Intake → Notice Served/)).toBeVisible();
     await expect(page.getByText(/Payment: \$250\.00/)).toBeVisible();
   });
 
-  test("Global search and conflict check", async ({ page }) => {
+  test("Global search", async ({ page }) => {
     await page.goto("/");
     await page.keyboard.press("Control+k");
     await page.getByPlaceholder(/Search by name, phone/).fill("Hernandez");
     await expect(page.getByRole("option", { name: /Hernández, María José/ }).first()).toBeVisible();
     await page.keyboard.press("Escape");
-
-    await page.goto("/conflicts");
-    await page.getByPlaceholder("Prospective client's full name").fill("Kevin Marsch");
-    await page.getByRole("button", { name: "Run check" }).click();
-    await expect(page.getByRole("link", { name: "Marsh, Kevin" })).toBeVisible();
   });
 
   test("Board view and Spanish toggle", async ({ page }) => {
@@ -177,8 +201,6 @@ test("completes intake and reads system history in Spanish", async ({ page }) =>
   await page.getByLabel("Pago recibido hoy").fill("50");
   await expect(page.getByRole("button", { name: "Efectivo", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Siguiente", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Crear caso", exact: true })).toBeDisabled();
-  await page.getByRole("checkbox", { name: /Revisé los nombres del cliente/ }).check();
   await page.screenshot({ path: "test-results/screens/intake-review-es.png", fullPage: true });
   await page.getByRole("button", { name: "Crear caso", exact: true }).click();
   await page.waitForURL(/\/matters\/[0-9a-f-]{36}$/);

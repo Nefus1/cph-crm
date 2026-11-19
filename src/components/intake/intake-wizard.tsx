@@ -22,7 +22,6 @@ import { cn } from "@/lib/utils";
 import { saveIntakeDraft } from "@/server/actions/drafts";
 import type { DraftPayload, SavedDraft } from "@/lib/intake-draft";
 import Link from "next/link";
-import { ConflictPanel } from "./conflict-panel";
 import { PartyInput } from "./party-input";
 
 type Picked = { id: string; title: string; subtitle?: string } | null;
@@ -61,7 +60,6 @@ export function IntakeWizard({
   const [submissionId] = useState(() => initialDraft?.id ?? crypto.randomUUID());
   const [draftVersion, setDraftVersion] = useState(initialDraft?.version ?? 0);
   const [savedAt, setSavedAt] = useState(initialDraft?.updatedAt ? new Date(initialDraft.updatedAt).toISOString() : "");
-  const [ackKey, setAckKey] = useState("");
   const tc = useTranslations("common");
   const router = useRouter();
   const { locale, me } = useAppData();
@@ -113,7 +111,6 @@ export function IntakeWizard({
         createIntake({
           submissionId,
           draftVersion,
-          conflictReviewed: true,
           client: picked ? { contactId: picked.id } : { contact: { ...client, dateOfBirth: client.dateOfBirth || "" } },
           matter: {
             practiceArea: area,
@@ -144,9 +141,7 @@ export function IntakeWizard({
   }
 
   const steps = [t("steps.client"), t("steps.matter"), t("steps.fee"), td("review")];
-  const conflictNames = [picked ? picked.title : [client.firstName, client.lastName].filter(Boolean).join(" "), ...others.map((o) => o.name)];
 
-  const conflictKey = JSON.stringify(conflictNames);
   const payload: DraftPayload = {
     picked,
     client,
@@ -606,10 +601,6 @@ export function IntakeWizard({
                     <dd>{drive ? td("folderQueued") : td("folderLater")}</dd>
                   </div>
                 </dl>
-                <label className="flex gap-3 text-sm">
-                  <Checkbox checked={ackKey === conflictKey} onChange={(e) => setAckKey(e.target.checked ? conflictKey : "")} />
-                  {td("acknowledge")}
-                </label>
               </div>
             )}
             <div className="mt-8 flex items-center justify-between border-t border-border pt-5">
@@ -625,7 +616,7 @@ export function IntakeWizard({
                   {tc("next")} <ArrowRight />
                 </Button>
               ) : (
-                <Button variant="primary" disabled={pending || !clientValid || !matterValid || !moneyValid || ackKey !== conflictKey} onClick={submit}>
+                <Button variant="primary" disabled={pending || !clientValid || !matterValid || !moneyValid} onClick={submit}>
                   {pending ? <Loader2 className="animate-spin" /> : <Check />} {t("create")}
                 </Button>
               )}
@@ -652,7 +643,6 @@ export function IntakeWizard({
             </div>
           </dl>
         </div>
-        <ConflictPanel names={conflictNames} />
       </div>
     </div>
   );

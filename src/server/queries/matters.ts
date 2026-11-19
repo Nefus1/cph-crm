@@ -67,6 +67,8 @@ export async function listMatters(f: MatterFilters = {}) {
       balance: balanceSql(sql`${m.id}`),
       nextDate: sql<string | null>`(select min(e.date)::text from events e where e.matter_id = ${m.id} and e.deleted_at is null and e.status = 'scheduled' and e.date >= ${today}::date)`,
       openTasks: sql<number>`(select count(*)::int from tasks t where t.matter_id = ${m.id} and t.completed_at is null)`,
+      lastContactOn: sql<string | null>`(select (max(a.occurred_at) at time zone 'America/Los_Angeles')::date::text from activities a
+        where a.matter_id = ${m.id} and a.type in ('call','sms','email','meeting'))`,
     })
     .from(m)
     .leftJoin(assignee, eq(assignee.id, m.assigneeId))

@@ -3,12 +3,11 @@ import { after } from "next/server";
 import { and, eq, max, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { checklistItems, contacts, events, ledgerEntries, matterParties, matters, intakeDrafts, intakeSubmissions, matterFolders } from "@/db/schema";
+import { checklistItems, contacts, events, staff, ledgerEntries, matterParties, matters, intakeDrafts, intakeSubmissions, matterFolders } from "@/db/schema";
 import { areaConfig, buildDisplayName, isFinalStage, optionLabel, PARTY_ROLES, stageLabel, stagesFor } from "@/config/practice-areas";
 import { requireAdmin, requireStaff } from "@/lib/auth";
 import { todayISO } from "@/lib/dates";
 import { enqueueFolder, discoverFolder } from "@/lib/folders/service";
-import { conflictSearch } from "@/server/queries/search";
 import { syncEvent } from "@/lib/google/calendar";
 import { formatCents } from "@/lib/money";
 import { contactInput, intakeInput, matterCoreInput, partyInput, type IntakeInput } from "@/server/schemas";
@@ -16,6 +15,8 @@ import { getSettings } from "@/server/queries/settings";
 import { fail, type ActionResult } from "@/server/types";
 import { contactValues } from "@/server/contact-values";
 import { logActivity, nextMatterNumber, revalidateAll } from "./_helpers";
+import { personName, udPartyNames, type PartyName } from "@/lib/ud-parties";
+import { diffMatter } from "@/lib/matter-changes";
 
 function cleanDetails(area: string, details: Record<string, string>) {
   const allowed = new Set(areaConfig(area).fields.map((f) => f.key));
@@ -44,20 +45,18 @@ export async function createIntake(raw: IntakeInput): Promise<ActionResult<{ id:
       const draft = await tx.query.intakeDrafts.findFirst({ where: eq(intakeDrafts.id, input.submissionId) });
       if (draft ? draft.version !== input.draftVersion || draft.status !== "draft" : input.draftVersion !== 0) throw new Error("draft_conflict");
       if (!cfg.types.some((t) => t.value === m.matterType)) throw new Error("invalid_input");
-      const reviewNames: string[] = [];
-      for (const candidate of [input.client, ...input.otherParties]) {
-        const contact = candidate.contactId ? await tx.query.contacts.findFirst({ where: eq(contacts.id, candidate.contactId) }) : null;
-        if (candidate.contactId && !contact) throw new Error("not_found");
-        reviewNames.push(contact?.displayName ?? (candidate.contact ? contactValues(contactInput.parse(candidate.contact)).displayName : ""));
+      for (const p of input.otherParties) {
+        if (p.contactId && !(await tx.query.contacts.findFirst({ where: eq(contacts.id, p.contactId) }))) throw new Error("not_found");
       }
-      const matches = await conflictSearch(reviewNames, tx);
       // 1. Client
       let clientId = input.client.contactId;
       let clientName = "";
+      const partyNames: PartyName[] = [];
       if (clientId) {
         const c = await tx.query.contacts.findFirst({ where: eq(contacts.id, clientId) });
         if (!c) throw new Error("Client not found");
         clientName = c.displayName;
+        partyNames.push({ role: "client", name: personName(c) });
       } else {
         if (!input.client.contact) throw new Error("client_required");
         const cv = contactValues(contactInput.parse(input.client.contact));
@@ -68,6 +67,7 @@ export async function createIntake(raw: IntakeInput): Promise<ActionResult<{ id:
           .returning();
         clientId = c.id;
         clientName = c.displayName;
+        partyNames.push({ role: "client", name: personName(c) });
       }
 
       // 2. Matter
@@ -109,10 +109,23 @@ export async function createIntake(raw: IntakeInput): Promise<ActionResult<{ id:
           const [c] = await tx
             .insert(contacts)
             .values({ ...cv, createdBy: me.id })
-            .returning({ id: contacts.id });
+            .returning();
           contactId = c.id;
+          partyNames.push({ role: p.role, name: personName(c) });
+        } else if (contactId) {
+          const c = await tx.query.contacts.findFirst({ where: eq(contacts.id, contactId) });
+          if (c) partyNames.push({ role: p.role, name: personName(c) });
         }
         if (contactId) await tx.insert(matterParties).values({ matterId: matter.id, contactId, role: p.role }).onConflictDoNothing();
+      }
+
+      // UD: landlord / tenant names default from the people entered at intake
+      if (m.practiceArea === "ud") {
+        const derived = udPartyNames(side, partyNames);
+        const details = { ...matter.details };
+        if (!details.landlord_name && derived.landlord_name) details.landlord_name = derived.landlord_name;
+        if (!details.tenant_names && derived.tenant_names) details.tenant_names = derived.tenant_names;
+        await tx.update(matters).set({ details }).where(eq(matters.id, matter.id));
       }
 
       // 4. Checklist from the practice-area template
@@ -160,14 +173,7 @@ export async function createIntake(raw: IntakeInput): Promise<ActionResult<{ id:
       }
       await tx
         .insert(intakeSubmissions)
-        .values({ id: input.submissionId, matterId: matter.id, reviewedBy: me.id, conflictContactIds: matches.map((h) => h.contactId) });
-      await logActivity(tx, {
-        matterId: matter.id,
-        type: "system",
-        body: "Potential conflict matches reviewed",
-        messageKey: "conflictReviewed",
-        authorId: me.id,
-      });
+        .values({ id: input.submissionId, matterId: matter.id, reviewedBy: me.id });
       if (draft)
         await tx
           .update(intakeDrafts)
@@ -230,9 +236,7 @@ export async function updateMatter(id: string, raw: z.input<typeof matterCoreInp
       })
       .where(eq(matters.id, id));
 
-    let changed = false;
     if (current.caseNumber !== m.caseNumber) {
-      changed = true;
       await logActivity(db, {
         matterId: id,
         type: "system",
@@ -243,7 +247,6 @@ export async function updateMatter(id: string, raw: z.input<typeof matterCoreInp
       });
     }
     if (current.status !== m.status) {
-      changed = true;
       await logActivity(db, {
         matterId: id,
         type: "system",
@@ -254,7 +257,6 @@ export async function updateMatter(id: string, raw: z.input<typeof matterCoreInp
       });
     }
     if (current.stage !== stage) {
-      changed = true;
       await logActivity(db, {
         matterId: id,
         type: "stage_change",
@@ -264,7 +266,38 @@ export async function updateMatter(id: string, raw: z.input<typeof matterCoreInp
         authorId: me.id,
       });
     }
-    if (!changed) await logActivity(db, { matterId: id, type: "system", body: "Matter details updated", messageKey: "matterUpdated", authorId: me.id });
+    const staffName = async (sid: string | null | undefined) => (sid ? ((await db.query.staff.findFirst({ where: eq(staff.id, sid) }))?.name ?? "") : "");
+    const fieldChanges = diffMatter(
+      { ...current, assignee: await staffName(current.assigneeId) },
+      {
+        practiceArea: m.practiceArea,
+        matterType: m.matterType,
+        side,
+        caption: m.caption,
+        assignee: current.assigneeId === m.assigneeId ? await staffName(current.assigneeId) : await staffName(m.assigneeId),
+        supervisingAttorney: m.supervisingAttorney,
+        openedOn: m.openedOn ?? current.openedOn,
+        courthouse: m.courthouse,
+        department: m.department,
+        judge: m.judge,
+        feeType: m.feeType,
+        flatFeeCents: m.flatFeeCents,
+        summary: m.summary,
+        details: cleanDetails(m.practiceArea, m.details),
+      },
+      m.practiceArea,
+      current.practiceArea,
+    );
+    if (fieldChanges.length) {
+      await logActivity(db, {
+        matterId: id,
+        type: "change",
+        body: fieldChanges.map((c) => `${c.f}: ${c.from || "—"} → ${c.to || "—"}`).join("\n"),
+        messageKey: "fieldsChanged",
+        messageValues: { area: m.practiceArea, changes: JSON.stringify(fieldChanges) },
+        authorId: me.id,
+      });
+    }
 
     // Calendar titles include the case number / name — resync if those changed
     if (current.caseNumber !== m.caseNumber || current.displayName !== displayName) {
@@ -506,6 +539,25 @@ export async function deleteChecklistItem(itemId: string): Promise<ActionResult>
   try {
     await requireStaff();
     await db.delete(checklistItems).where(eq(checklistItems.id, itemId));
+    revalidateAll();
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Pin a short note to the top of the matter (empty string unpins). */
+export async function setPinnedNote(id: string, note: string): Promise<ActionResult> {
+  try {
+    await requireStaff();
+    const matterId = z.string().uuid().parse(id);
+    const text = z.string().max(20000).parse(note ?? "").trim();
+    const rows = await db
+      .update(matters)
+      .set({ pinnedNote: text, workflowVersion: sql`${matters.workflowVersion} + 1` })
+      .where(eq(matters.id, matterId))
+      .returning({ id: matters.id });
+    if (!rows.length) return { ok: false, error: "not_found" };
     revalidateAll();
     return { ok: true };
   } catch (e) {

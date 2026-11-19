@@ -15,7 +15,6 @@
     "contacts": "Clientes y contactos",
     "calendar": "Calendario",
     "tasks": "Tareas",
-    "conflicts": "Verificar conflictos",
     "settings": "Configuración",
     "menu": "Menú",
     "new": "Nuevo",
@@ -205,7 +204,45 @@
     "emptyHint": "Aquí aparecerán notas, llamadas y cambios.",
     "system": "Sistema",
     "delete": "Eliminar entrada",
-    "deleteConfirm": "¿Eliminar esta entrada?"
+    "deleteConfirm": "¿Eliminar esta entrada?",
+    "pinOption": "Fijar arriba en el caso",
+    "pinned": "Nota fijada",
+    "pin": "Fijar arriba",
+    "unpin": "Quitar nota fijada",
+    "unpinned": "Nota quitada",
+    "pinnedToast": "Fijada arriba en el caso",
+    "makeTask": "Crear tarea",
+    "filterLabel": "Mostrar",
+    "filter": {
+      "all": "Todo",
+      "notes": "Notas",
+      "contacts": "Llamadas y mensajes",
+      "changes": "Cambios"
+    },
+    "noMatches": "Todavía no hay nada aquí",
+    "changeLabel": "Cambio",
+    "latestContact": "Último contacto",
+    "daysAgo": "{count, plural, =1 {Hace 1 día} other {Hace # días}}",
+    "logCall": "Registrar llamada",
+    "noContact": "Todavía no hay llamadas ni mensajes registrados",
+    "notesActivity": "Notas y actividad",
+    "seeAll": "Ver todo",
+    "field": {
+      "practiceArea": "Área de práctica",
+      "matterType": "Tipo de caso",
+      "side": "Nuestra parte",
+      "caption": "Título del caso",
+      "assignee": "Asignado a",
+      "supervisingAttorney": "Abogado supervisor",
+      "openedOn": "Abierto",
+      "courthouse": "Juzgado",
+      "department": "Departamento",
+      "judge": "Juez",
+      "feeType": "Tipo de honorarios",
+      "flatFeeCents": "Tarifa fija",
+      "summary": "Resumen"
+    },
+    "today": "Hoy"
   },
   "search": {
     "title": "Buscar",
@@ -217,8 +254,7 @@
     "newIntake": "Nueva admisión",
     "logCall": "Registrar una llamada",
     "addTask": "Agregar una tarea",
-    "addDate": "Agregar una audiencia o plazo",
-    "conflictCheck": "Verificar conflictos"
+    "addDate": "Agregar una audiencia o plazo"
   },
   "dates": {
     "today": "Hoy",
@@ -290,13 +326,14 @@
       "nextDate": "Próxima fecha",
       "assignee": "Asignado",
       "balance": "Saldo"
-    }
+    },
+    "quiet": "Sin contacto en {count} días"
   },
   "matter": {
     "breadcrumb": "Casos",
     "tabs": {
       "overview": "Resumen",
-      "timeline": "Historial",
+      "timeline": "Actividad",
       "tasks": "Tareas",
       "dates": "Fechas",
       "billing": "Cobros",
@@ -425,7 +462,7 @@
     "court": "Tribunal",
     "keyFacts": "Datos clave",
     "otherParties": "Otras partes",
-    "otherPartiesHint": "Parte contraria, inquilinos, conservado… Se incluyen en la verificación de conflictos.",
+    "otherPartiesHint": "Parte contraria, inquilinos, arrendador, conservado…",
     "addParty": "Agregar parte",
     "partyName": "Nombre completo",
     "feeTitle": "Honorarios y asignación",
@@ -520,27 +557,6 @@
     "emptyHint": "Agregue audiencias, plazos y citas para verlos aquí.",
     "syncNow": "Sincronizar ahora",
     "syncDone": "Calendario sincronizado"
-  },
-  "conflicts": {
-    "title": "Verificar conflictos",
-    "description": "Compare clientes nuevos y partes contrarias con todas las personas con quienes o contra quienes hemos trabajado.",
-    "instructions": "Escriba el nombre de cada persona. La búsqueda ignora acentos y encuentra variaciones de ortografía (Merdado ↔ Mercado).",
-    "placeholderClient": "Nombre completo del posible cliente",
-    "placeholderOther": "Parte contraria / otra persona",
-    "addName": "Agregar otro nombre",
-    "run": "Verificar",
-    "found": "{count, plural, =1 {1 posible coincidencia} other {# posibles coincidencias}} — revise antes de aceptar el caso",
-    "clearFor": "Sin coincidencias para {names}.",
-    "footnote": "Un resultado limpio significa que no hay nombres similares en el CRM. No sustituye el criterio profesional.",
-    "live": "Verificación de conflictos",
-    "liveHint": "Escriba los nombres del cliente y de las otras partes — las coincidencias aparecerán aquí.",
-    "clear": "No se encontraron posibles coincidencias. Aún se requiere revisión del personal.",
-    "reviewHint": "Revise estas coincidencias antes de aceptar el caso:",
-    "strong": "Coincidencia fuerte",
-    "possible": "Posible",
-    "noMatters": "Sin casos registrados",
-    "closed": "cerrado",
-    "unavailable": "La búsqueda de conflictos no está disponible. Reintente antes de completar la revisión."
   },
   "settings": {
     "title": "Configuración",
@@ -908,7 +924,6 @@
     "folderQueued": "Programar carpetas en Synology después de crear el caso",
     "folderLater": "Vincular o crear carpetas después",
     "folderPreview": "Número de caso — {name} (Synology)",
-    "acknowledge": "Revisé los nombres del cliente y las partes y las posibles coincidencias de conflictos. Esta búsqueda no determina si existe un conflicto.",
     "empty": "No hay admisiones guardadas.",
     "untitled": "Admisión sin título",
     "unassigned": "Sin asignar",
@@ -966,7 +981,8 @@
     "paperwork_filed": "Presentado / entregado: {title}",
     "request_requested": "Solicitado: {title}",
     "request_received": "Recibido: {title}",
-    "request_reviewed": "Revisado: {title}"
+    "request_reviewed": "Revisado: {title}",
+    "fieldsChanged": "Datos del caso cambiados"
   },
   "office": {
     "followups": "Seguimientos",

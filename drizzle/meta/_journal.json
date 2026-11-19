@@ -43,6 +43,13 @@
       "when": 1794463140559,
       "tag": "0005_office_workflows",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795116377509,
+      "tag": "0006_remove_conflict_checklist",
+      "breakpoints": true
     }
   ]
 }

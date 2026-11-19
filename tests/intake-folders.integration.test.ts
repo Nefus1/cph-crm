@@ -18,8 +18,8 @@ vi.mock("@/lib/google/client", () => ({
   driveApi: () => ({ files: { list: google.list, get: google.get } }),
 }));
 import { db, resetDb } from "@/db";
-import { appSettings, contacts, folderJobs, intakeDrafts, ledgerEntries, matterFolders, matters, staff } from "@/db/schema";
-import { createIntake } from "@/server/actions/matters";
+import { activities, appSettings, checklistItems, contacts, folderJobs, intakeDrafts, ledgerEntries, matterFolders, matters, staff } from "@/db/schema";
+import { createIntake, setPinnedNote, updateMatter } from "@/server/actions/matters";
 import { saveIntakeDraft, discardIntakeDraft, getIntakeDraft } from "@/server/actions/drafts";
 import {
   registerFolderConnector,
@@ -75,7 +75,6 @@ const payload: DraftPayload = {
 function intake(id = randomUUID()) {
   return {
     submissionId: id,
-    conflictReviewed: true as const,
     client: { contact: payload.client },
     matter: { practiceArea: "general" as const, matterType: "other", flatFeeCents: 10000 },
     initialPaymentCents: 2500,
@@ -169,12 +168,6 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("intake and folder transaction
     expect(await db.select().from(contacts)).toHaveLength(0);
     expect(await db.select().from(ledgerEntries)).toHaveLength(0);
     expect((await getIntakeDraft(id))?.status).toBe("draft");
-  });
-  it("includes existing clients in the recorded conflict review", async () => {
-    const [c] = await db.insert(contacts).values({ firstName: "José", lastName: "Muñoz García", displayName: "Muñoz García, José" }).returning();
-    const input = { ...intake(), client: { contactId: c.id } };
-    expect((await createIntake(input)).ok).toBe(true);
-    expect((await db.query.intakeSubmissions.findFirst())?.conflictContactIds).toContain(c.id);
   });
   it("submits and retires the draft atomically", async () => {
     const id = randomUUID();
@@ -287,5 +280,48 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")("intake and folder transaction
     expect((await linkExistingFolder(result.data.id, "b", binding.relativePath!, true)).ok).toBe(true);
     expect(await db.select().from(matterFolders)).toHaveLength(1);
     expect((await db.query.matterFolders.findFirst())?.driveFolderId).toBe("b");
+  });
+  it("fills UD landlord and tenant names from the people entered at intake", async () => {
+    const result = await createIntake({
+      ...intake(),
+      matter: { practiceArea: "ud" as const, matterType: "3day_pay", side: "plaintiff", flatFeeCents: 0 },
+      otherParties: [{ role: "opposing_party", contact: { firstName: "Ana", lastName: "Ruiz" } }],
+    });
+    if (!result.ok || !result.data) throw new Error("intake failed");
+    const m = await db.query.matters.findFirst({ where: eq(matters.id, result.data.id) });
+    expect(m?.details).toMatchObject({ landlord_name: "José Muñoz García", tenant_names: "Ana Ruiz" });
+    const labels = (await db.select().from(checklistItems)).map((c) => c.label);
+    expect(labels.length).toBeGreaterThan(0);
+    expect(labels).not.toContain("Conflict check completed");
+  });
+  it("logs exactly which matter fields changed", async () => {
+    const result = await createIntake({
+      ...intake(),
+      matter: { practiceArea: "ud" as const, matterType: "3day_pay", side: "plaintiff", flatFeeCents: 0, details: { monthly_rent: "1800" } },
+    });
+    if (!result.ok || !result.data) throw new Error("intake failed");
+    const id = result.data.id;
+    const m = (await db.query.matters.findFirst({ where: eq(matters.id, id) }))!;
+    const core = { practiceArea: "ud" as const, matterType: m.matterType, side: m.side, assigneeId: m.assigneeId, openedOn: m.openedOn, flatFeeCents: 0 };
+    expect((await updateMatter(id, { ...core, judge: "Hon. Lee", details: { ...m.details, monthly_rent: "1950" } })).ok).toBe(true);
+    const log = await db.select().from(activities).where(sql`${activities.matterId} = ${id} and ${activities.messageKey} = 'fieldsChanged'`);
+    expect(log).toHaveLength(1);
+    expect(JSON.parse(String(log[0].messageValues?.changes))).toEqual([
+      { f: "judge", from: "", to: "Hon. Lee" },
+      { f: "d:monthly_rent", from: "1800", to: "1950" },
+    ]);
+    // Saving with nothing changed adds no log noise
+    const after = (await db.query.matters.findFirst({ where: eq(matters.id, id) }))!;
+    const before = (await db.select().from(activities).where(eq(activities.matterId, id))).length;
+    expect((await updateMatter(id, { ...core, judge: "Hon. Lee", details: after.details })).ok).toBe(true);
+    expect(await db.select().from(activities).where(eq(activities.matterId, id))).toHaveLength(before);
+  });
+  it("pins and unpins a note", async () => {
+    const result = await createIntake(intake());
+    if (!result.ok || !result.data) throw new Error("intake failed");
+    expect((await setPinnedNote(result.data.id, "  Gate code 1234  ")).ok).toBe(true);
+    expect((await db.query.matters.findFirst({ where: eq(matters.id, result.data.id) }))?.pinnedNote).toBe("Gate code 1234");
+    expect((await setPinnedNote(result.data.id, "")).ok).toBe(true);
+    expect((await db.query.matters.findFirst({ where: eq(matters.id, result.data.id) }))?.pinnedNote).toBe("");
   });
 });

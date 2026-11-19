@@ -10,6 +10,16 @@ import { formatCents } from "@/lib/money";
 import type { MatterRow } from "@/server/queries/matters";
 import { cn } from "@/lib/utils";
 
+/** Open matters with no logged call / text / email / meeting for this many days get flagged. */
+const QUIET_DAYS = 14;
+
+/** Days since the last client contact (or since opening, if never contacted); null when not flagged. */
+function quietDays(r: MatterRow) {
+  if (r.status === "closed") return null;
+  const days = -relativeDays(r.lastContactOn ?? r.openedOn);
+  return days >= QUIET_DAYS ? days : null;
+}
+
 export async function MatterTable({ rows, locale }: { rows: MatterRow[]; locale: Locale }) {
   const tw = await getTranslations("office");
   const t = await getTranslations("matters");
@@ -25,6 +35,7 @@ export async function MatterTable({ rows, locale }: { rows: MatterRow[]; locale:
                 <div className="truncate text-sm font-medium">{r.displayName}</div>
                 <div className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-muted">
                   <span>{stageLabel(r.practiceArea, r.side, r.stage, locale)}</span>
+                  {quietDays(r) !== null ? <span className="font-medium text-warning">{t("quiet", { count: quietDays(r)! })}</span> : null}
                   <span>
                     {r.nextAction ?? tw("no_next_action")} · {r.nextActionDue} · {r.nextActionOwner}
                   </span>
@@ -61,6 +72,7 @@ export async function MatterTable({ rows, locale }: { rows: MatterRow[]; locale:
             {rows.map((r) => {
               const cfg = areaConfig(r.practiceArea);
               const nd = r.nextDate ? relativeDays(r.nextDate) : null;
+              const quiet = quietDays(r);
               return (
                 <tr key={r.id} className="group relative transition-colors hover:bg-surface-2/60">
                   <td className="px-4 py-3">
@@ -71,6 +83,11 @@ export async function MatterTable({ rows, locale }: { rows: MatterRow[]; locale:
                         <div className="truncate text-xs text-muted">
                           {r.caption || optionLabel(cfg.types, r.matterType, locale)} · {r.number}
                         </div>
+                        {quiet !== null ? (
+                          <div className="mt-1">
+                            <Badge tone="warning">{t("quiet", { count: quiet })}</Badge>
+                          </div>
+                        ) : null}
                       </div>
                     </Link>
                   </td>
