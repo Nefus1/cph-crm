@@ -2,17 +2,22 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { Trash2 } from "lucide-react";
+import { CheckSquare, Pin, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/input";
+import { Checkbox, Textarea } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/card";
 import { addActivity, deleteActivity } from "@/server/actions/work";
+import { setPinnedNote } from "@/server/actions/matters";
+import { describeChange, parseChanges, type CoreChangeField } from "@/lib/matter-changes";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { stageLabel, optionLabel, PARTY_ROLES } from "@/config/practice-areas";
 import { ACTIVITY_TYPES, ActivityIcon } from "./activity-icon";
 import { useAppData } from "./app-data";
+import { useQuickActions } from "./quick-actions";
+import { MANUAL_TYPES, TIMELINE_FILTERS, matchesFilter, type TimelineFilter } from "@/lib/activity-types";
+
 
 export interface TimelineEntry {
   id: string;
@@ -27,18 +32,24 @@ export interface TimelineEntry {
   matterName?: string | null;
 }
 
-export function TimelineComposer({ matterId, contactId }: { matterId?: string; contactId?: string }) {
+export function TimelineComposer({ matterId, contactId, compact }: { matterId?: string; contactId?: string; compact?: boolean }) {
   const t = useTranslations("timeline");
   const [type, setType] = useState<(typeof ACTIVITY_TYPES)[number]>("note");
   const [body, setBody] = useState("");
+  const [pin, setPin] = useState(false);
   const [pending, start] = useTransition();
 
   function save() {
     if (!body.trim()) return;
     start(async () => {
       const r = await addActivity({ type, body, matterId: matterId ?? null, contactId: contactId ?? null });
+      if (r.ok && pin && matterId) {
+        const p = await setPinnedNote(matterId, body);
+        if (!p.ok) toast.error(p.error);
+      }
       if (r.ok) {
         setBody("");
+        setPin(false);
         toast.success(t("logged"));
       } else toast.error(r.error);
     });
@@ -69,11 +80,19 @@ export function TimelineComposer({ matterId, contactId }: { matterId?: string; c
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save();
         }}
         placeholder={t(`placeholder.${type}`)}
-        rows={3}
+        rows={compact ? 2 : 3}
+        aria-label={t("what")}
         className="rounded-none border-0 shadow-none focus:ring-0"
       />
-      <div className="flex items-center justify-between px-3 pb-2.5">
-        <span className="text-[11px] text-subtle">{t("shortcut")}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-2.5">
+        {matterId ? (
+          <label className="flex items-center gap-2 text-xs text-muted">
+            <Checkbox checked={pin} onChange={(e) => setPin(e.target.checked)} />
+            {t("pinOption")}
+          </label>
+        ) : (
+          <span className="text-[11px] text-subtle">{t("shortcut")}</span>
+        )}
         <Button size="sm" variant="primary" onClick={save} disabled={pending || !body.trim()}>
           {t("save")}
         </Button>
@@ -82,18 +101,59 @@ export function TimelineComposer({ matterId, contactId }: { matterId?: string; c
   );
 }
 
-export function TimelineList({ entries, showMatter }: { entries: TimelineEntry[]; showMatter?: boolean }) {
+export function TimelineList({
+  entries: allEntries,
+  showMatter,
+  filterable,
+  limit,
+  compact,
+  matterId,
+}: {
+  entries: TimelineEntry[];
+  showMatter?: boolean;
+  filterable?: boolean;
+  limit?: number;
+  compact?: boolean;
+  /** Enables "Pin to top" and "Make a task" on entries. */
+  matterId?: string;
+}) {
   const t = useTranslations("timeline");
+  const ti = useTranslations("intake");
   const { locale, me } = useAppData();
+  const quick = useQuickActions();
   const ts = useTranslations("systemEvents");
   const tm = useTranslations("matters");
   const te = useTranslations("events");
   const tb = useTranslations("billing");
+  const [filter, setFilter] = useState<TimelineFilter>("all");
   const [, start] = useTransition();
-  if (!entries.length) return <EmptyState title={t("empty")} description={t("emptyHint")} />;
+  if (!allEntries.length) return <EmptyState title={t("empty")} description={t("emptyHint")} className={compact ? "py-6" : undefined} />;
 
+  const filtered = allEntries.filter((e) => matchesFilter(e.type, filter));
+  const entries = limit ? filtered.slice(0, limit) : filtered;
   const days = entries.map((e) => new Date(e.occurredAt).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }));
+  const filters = filterable ? (
+    <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label={t("filterLabel")}>
+      {TIMELINE_FILTERS.map((f) => (
+        <button
+          key={f}
+          type="button"
+          aria-pressed={filter === f}
+          onClick={() => setFilter(f)}
+          className={cn(
+            "rounded-full px-2.5 py-1 text-xs font-medium transition-colors",
+            filter === f ? "bg-foreground text-background" : "text-muted ring-1 ring-border hover:text-foreground",
+          )}
+        >
+          {t(`filter.${f}`)}
+        </button>
+      ))}
+    </div>
+  ) : null;
   return (
+    <div>
+      {filters}
+      {!entries.length ? <p className="py-4 text-center text-sm text-muted">{t("noMatches")}</p> : null}
     <ol className="relative">
       {entries.map((e, idx) => {
         const values = { ...e.messageValues };
@@ -123,11 +183,24 @@ export function TimelineList({ entries, showMatter }: { entries: TimelineEntry[]
           const key = `methods.${String(values.method).replace(" ", "_").toLowerCase()}`;
           if (tb.has(key as never)) values.method = tb(key as never);
         }
-        const body = e.messageKey && ts.has(e.messageKey as never) ? ts(e.messageKey as never, values as never) : e.body;
+        const changes =
+          e.messageKey === "fieldsChanged"
+            ? parseChanges(values.changes).map((c) =>
+                describeChange(
+                  c,
+                  String(values.area ?? ""),
+                  locale,
+                  (f: CoreChangeField) => t(`field.${f}`),
+                  (v) => (ti.has(`fee.${v}` as never) ? ti(`fee.${v}` as never) : v),
+                ),
+              )
+            : null;
+        const body = changes ? "" : e.messageKey && ts.has(e.messageKey as never) ? ts(e.messageKey as never, values as never) : e.body;
         const d = new Date(e.occurredAt);
-        const header = idx === 0 || days[idx] !== days[idx - 1] ? days[idx] : null;
-        const system = e.type === "system" || e.type === "stage_change" || e.type === "payment";
+        const header = !compact && (idx === 0 || days[idx] !== days[idx - 1]) ? days[idx] : null;
+        const system = !MANUAL_TYPES.has(e.type);
         const canDelete = !system && (me.role === "admin" || e.authorId === me.id);
+        const entryMatter = e.matterId ?? matterId;
         return (
           <li key={e.id}>
             {header ? (
@@ -147,6 +220,7 @@ export function TimelineList({ entries, showMatter }: { entries: TimelineEntry[]
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
                   {!system ? <span className="font-medium text-foreground">{t(`type.${e.type as "note"}`)}</span> : null}
+                  {e.type === "change" ? <span className="font-medium text-foreground">{t("changeLabel")}</span> : null}
                   <span>{e.authorName ?? t("system")}</span>
                   <span>·</span>
                   <span>{formatDateTime(d, locale)}</span>
@@ -159,7 +233,47 @@ export function TimelineList({ entries, showMatter }: { entries: TimelineEntry[]
                     </>
                   ) : null}
                 </div>
-                <p className={cn("mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed", system && "text-muted")}>{body}</p>
+                {changes ? (
+                  <ul className="mt-1 space-y-0.5 text-sm leading-relaxed text-muted">
+                    {changes.map((c, i) => (
+                      <li key={i} className="break-words">
+                        {c.label}: {c.from ? <s>{c.from}</s> : <span>—</span>} → <span className="font-medium text-foreground">{c.to || "—"}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className={cn("mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed", system && "text-muted", compact && "line-clamp-4")}>{body}</p>
+                )}
+                {!system && matterId && entryMatter ? (
+                  <div className="mt-1 flex gap-3 text-xs opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1 text-muted hover:text-foreground"
+                      onClick={() =>
+                        quick.open({
+                          kind: "task",
+                          initial: { matterId: entryMatter, title: e.body.split("\n")[0].slice(0, 120), notes: e.body },
+                          lockMatter: true,
+                        })
+                      }
+                    >
+                      <CheckSquare className="size-3" /> {t("makeTask")}
+                    </button>
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1 text-muted hover:text-foreground"
+                      onClick={() =>
+                        start(async () => {
+                          const r = await setPinnedNote(entryMatter, e.body);
+                          if (r.ok) toast.success(t("pinnedToast"));
+                          else toast.error(r.error);
+                        })
+                      }
+                    >
+                      <Pin className="size-3" /> {t("pin")}
+                    </button>
+                  </div>
+                ) : null}
               </div>
               {canDelete ? (
                 <button
@@ -181,5 +295,6 @@ export function TimelineList({ entries, showMatter }: { entries: TimelineEntry[]
         );
       })}
     </ol>
+    </div>
   );
 }

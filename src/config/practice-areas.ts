@@ -62,7 +62,6 @@ const CLOSED: Stage = { key: "closed", label: { en: "Closed", es: "Cerrado" } };
 
 const GENERAL_CHECKLIST: L10n[] = [
   { en: "Client ID verified", es: "Identificación del cliente verificada" },
-  { en: "Conflict check completed", es: "Verificación de conflictos completada" },
   { en: "Retainer agreement signed", es: "Contrato de servicios firmado" },
   { en: "Initial consultation notes recorded", es: "Notas de la consulta inicial registradas" },
   { en: "Fee arrangement confirmed", es: "Acuerdo de honorarios confirmado" },
@@ -114,10 +113,11 @@ export const PRACTICE_AREA_CONFIG: Record<PracticeArea, PracticeAreaConfig> = {
       { en: "Rent ledger / payment history obtained", es: "Historial de pagos de renta obtenido" },
       { en: "Landlord / property owner verified", es: "Arrendador / propietario verificado" },
       { en: "Filing fee confirmed", es: "Cuota de presentación confirmada" },
-      { en: "Conflict check completed", es: "Verificación de conflictos completada" },
       { en: "Retainer agreement signed", es: "Contrato de servicios firmado" },
     ],
     fields: [
+      { key: "landlord_name", label: { en: "Landlord / owner", es: "Arrendador / propietario" }, type: "text" },
+      { key: "tenant_names", label: { en: "Tenant(s)", es: "Inquilino(s)" }, type: "text" },
       { key: "property_address", label: { en: "Property address", es: "Dirección de la propiedad" }, type: "text" },
       { key: "unit", label: { en: "Unit / room", es: "Unidad / cuarto" }, type: "text" },
       { key: "monthly_rent", label: { en: "Monthly rent", es: "Renta mensual" }, type: "money" },

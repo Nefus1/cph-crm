@@ -15,7 +15,6 @@
     "contacts": "Clients & contacts",
     "calendar": "Calendar",
     "tasks": "Tasks",
-    "conflicts": "Conflict check",
     "settings": "Settings",
     "menu": "Menu",
     "new": "New",
@@ -206,7 +205,45 @@
     "emptyHint": "Notes, calls and changes will appear here.",
     "system": "System",
     "delete": "Delete entry",
-    "deleteConfirm": "Delete this entry?"
+    "deleteConfirm": "Delete this entry?",
+    "pinOption": "Pin to top of matter",
+    "pinned": "Pinned note",
+    "pin": "Pin to top",
+    "unpin": "Unpin note",
+    "unpinned": "Note unpinned",
+    "pinnedToast": "Pinned to the top of the matter",
+    "makeTask": "Make a task",
+    "filterLabel": "Show",
+    "filter": {
+      "all": "All",
+      "notes": "Notes",
+      "contacts": "Calls & texts",
+      "changes": "Changes"
+    },
+    "noMatches": "Nothing here yet",
+    "changeLabel": "Changed",
+    "latestContact": "Latest contact",
+    "daysAgo": "{count, plural, =1 {1 day ago} other {# days ago}}",
+    "logCall": "Log call",
+    "noContact": "No calls or texts logged yet",
+    "notesActivity": "Notes & activity",
+    "seeAll": "See all",
+    "field": {
+      "practiceArea": "Practice area",
+      "matterType": "Matter type",
+      "side": "Our side",
+      "caption": "Case caption",
+      "assignee": "Assigned to",
+      "supervisingAttorney": "Supervising attorney",
+      "openedOn": "Opened",
+      "courthouse": "Courthouse",
+      "department": "Department",
+      "judge": "Judge",
+      "feeType": "Fee type",
+      "flatFeeCents": "Flat fee",
+      "summary": "Summary"
+    },
+    "today": "Today"
   },
   "search": {
     "title": "Search",
@@ -218,8 +255,7 @@
     "newIntake": "New intake",
     "logCall": "Log a call",
     "addTask": "Add a task",
-    "addDate": "Add a hearing or deadline",
-    "conflictCheck": "Run a conflict check"
+    "addDate": "Add a hearing or deadline"
   },
   "dates": {
     "today": "Today",
@@ -291,13 +327,14 @@
       "nextDate": "Next date",
       "assignee": "Assigned",
       "balance": "Balance"
-    }
+    },
+    "quiet": "No contact in {count} days"
   },
   "matter": {
     "breadcrumb": "Matters",
     "tabs": {
       "overview": "Overview",
-      "timeline": "Timeline",
+      "timeline": "Activity",
       "tasks": "Tasks",
       "dates": "Dates",
       "billing": "Billing",
@@ -426,7 +463,7 @@
     "court": "Court",
     "keyFacts": "Key facts",
     "otherParties": "Other parties",
-    "otherPartiesHint": "Opposing parties, tenants, conservatee… They're included in the conflict check.",
+    "otherPartiesHint": "Opposing parties, tenants, landlord, conservatee…",
     "addParty": "Add party",
     "partyName": "Full name",
     "feeTitle": "Fee & assignment",
@@ -521,27 +558,6 @@
     "emptyHint": "Add hearings, deadlines and appointments to see them here.",
     "syncNow": "Sync now",
     "syncDone": "Calendar synced"
-  },
-  "conflicts": {
-    "title": "Conflict check",
-    "description": "Check new clients and opposing parties against everyone we've ever worked with or against.",
-    "instructions": "Enter each person's name. Matching ignores accents and catches spelling variants (Merdado ↔ Mercado).",
-    "placeholderClient": "Prospective client's full name",
-    "placeholderOther": "Opposing party / other person",
-    "addName": "Add another name",
-    "run": "Run check",
-    "found": "{count, plural, =1 {1 possible match} other {# possible matches}} — review before accepting the matter",
-    "clearFor": "No matches for {names}.",
-    "footnote": "A clear result means no similar names are in the CRM. It isn't a substitute for professional judgment.",
-    "live": "Conflict check",
-    "liveHint": "Type the client's and other parties' names — matches will appear here.",
-    "clear": "No potential matches found. Staff review is still required.",
-    "reviewHint": "Review these before accepting the matter:",
-    "strong": "Strong match",
-    "possible": "Possible",
-    "noMatters": "No matters on file",
-    "closed": "closed",
-    "unavailable": "Conflict search is unavailable. Retry before completing review."
   },
   "settings": {
     "title": "Settings",
@@ -909,7 +925,6 @@
     "folderQueued": "Queue Synology folder setup after creating the matter",
     "folderLater": "Link or create folders later",
     "folderPreview": "Matter number — {name} (Synology)",
-    "acknowledge": "I reviewed the client and party names and the potential conflict matches. This search does not determine whether a conflict exists.",
     "empty": "No saved intakes.",
     "untitled": "Untitled intake",
     "unassigned": "Unassigned",
@@ -967,7 +982,8 @@
     "paperwork_filed": "Filed / delivered: {title}",
     "request_requested": "Requested: {title}",
     "request_received": "Received: {title}",
-    "request_reviewed": "Reviewed: {title}"
+    "request_reviewed": "Reviewed: {title}",
+    "fieldsChanged": "Matter details changed"
   },
   "office": {
     "followups": "Follow-ups",

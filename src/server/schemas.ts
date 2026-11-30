@@ -77,7 +77,6 @@ export const matterCoreInput = z.object({
 export const intakeInput = z.object({
   submissionId: z.string().uuid(),
   draftVersion: z.number().int().min(0).default(0),
-  conflictReviewed: z.literal(true),
   client: z.object({ contactId: z.string().uuid().optional(), contact: contactInput.optional() }),
   matter: matterCoreInput,
   otherParties: z.array(partyInput).max(20).default([]),

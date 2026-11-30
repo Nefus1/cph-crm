@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Command } from "cmdk";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Briefcase, CalendarPlus, CheckSquare, Loader2, Phone, Plus, Search, ShieldCheck, User } from "lucide-react";
+import { Briefcase, CalendarPlus, CheckSquare, Loader2, Phone, Plus, Search, User } from "lucide-react";
 import { globalSearch } from "@/server/actions/search";
 import type { SearchHit } from "@/server/queries/search";
 import { AreaBadge } from "./area-badge";
@@ -111,9 +111,6 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                   </Item>
                   <Item value="add-date" onSelect={() => action(() => quick.open({ kind: "event" }))}>
                     <CalendarPlus className="size-4 text-muted" /> {t("addDate")}
-                  </Item>
-                  <Item value="conflict" onSelect={() => go("/conflicts")}>
-                    <ShieldCheck className="size-4 text-muted" /> {t("conflictCheck")}
                   </Item>
                 </Command.Group>
               ) : null}

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Briefcase, CalendarDays, CheckSquare, Home, Search, Settings, ShieldCheck, Users } from "lucide-react";
+import { Briefcase, CalendarDays, CheckSquare, Home, Search, Settings, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const items = [
@@ -16,7 +16,6 @@ const items = [
   { href: "/contacts", key: "contacts", icon: Users },
   { href: "/calendar", key: "calendar", icon: CalendarDays },
   { href: "/tasks", key: "tasks", icon: CheckSquare },
-  { href: "/conflicts", key: "conflicts", icon: ShieldCheck },
 ] as const;
 
 export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {

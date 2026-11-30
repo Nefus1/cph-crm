@@ -198,7 +198,6 @@ describe("schemas", () => {
   it("intake input accepts a minimal new client", () => {
     const r = intakeInput.parse({
       submissionId: "00000000-0000-4000-8000-000000000001",
-      conflictReviewed: true,
       client: { contact: { firstName: "Dbg", lastName: "Test", dateOfBirth: "" } },
       matter: { practiceArea: "ud", matterType: "30day", side: "plaintiff", openedOn: "2026-09-29", assigneeId: null },
     });

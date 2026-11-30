@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { CalendarDays, CheckSquare, CircleDollarSign, FileText, Info, ListChecks } from "lucide-react";
+import { CalendarDays, CheckSquare, CircleDollarSign, FileText, History, Info, ListChecks, PhoneCall } from "lucide-react";
 import { Card, CardBody, CardHeader, EmptyState } from "@/components/ui/card";
 import { DefList } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
@@ -8,18 +8,38 @@ import { EventItem } from "@/components/events/event-item";
 import { TaskItem } from "@/components/tasks/task-item";
 import { QuickButton } from "@/components/app/quick-button";
 import { areaConfig, optionLabel, t as tl, type Locale } from "@/config/practice-areas";
-import { formatDate, relativeDays, todayISO } from "@/lib/dates";
+import { formatDate, formatDateTime, relativeDays, todayISO } from "@/lib/dates";
+import { ActivityIcon } from "@/components/app/activity-icon";
+import { TimelineComposer, TimelineList } from "@/components/app/timeline";
+import { CONTACT_TYPES } from "@/lib/activity-types";
+import { personName, udPartyNames } from "@/lib/ud-parties";
 import { formatCents, parseMoneyToCents } from "@/lib/money";
 import { ab1482Anniversary } from "@/lib/deadlines/ud";
 import type { MatterDetail } from "@/server/queries/matters";
 import { Checklist } from "./checklist";
 import { PartiesCard } from "./parties-card";
+import { PinnedNote } from "./pinned-note";
 
 export async function OverviewTab({ data, locale }: { data: MatterDetail; locale: Locale }) {
   const t = await getTranslations("matter");
+  const tt = await getTranslations("timeline");
   const { matter } = data;
   const cfg = areaConfig(matter.practiceArea);
-  const details = matter.details ?? {};
+  const details = { ...(matter.details ?? {}) };
+  // UD: fall back to the people on the matter when landlord / tenant names weren't entered
+  if (matter.practiceArea === "ud") {
+    const derived = udPartyNames(
+      matter.side,
+      data.parties.map((p) => ({ role: p.party.role, name: personName(p.contact) })),
+    );
+    details.landlord_name ||= derived.landlord_name;
+    details.tenant_names ||= derived.tenant_names;
+  }
+  const entries = data.activities.map((a) => ({ ...a.activity, authorName: a.authorName }));
+  const lastContact = entries.find((e) => CONTACT_TYPES.has(e.type));
+  const lastContactDays = lastContact
+    ? Math.max(0, -relativeDays(new Date(lastContact.occurredAt).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" })))
+    : null;
   const today = todayISO();
 
   const areaItems = cfg.fields
@@ -42,6 +62,31 @@ export async function OverviewTab({ data, locale }: { data: MatterDetail; locale
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <div className="space-y-6 lg:col-span-2">
+        <PinnedNote matterId={matter.id} note={matter.pinnedNote} />
+        <Card>
+          <CardHeader
+            icon={<PhoneCall />}
+            title={tt("latestContact")}
+            description={lastContactDays === null ? undefined : lastContactDays === 0 ? tt("today") : tt("daysAgo", { count: lastContactDays })}
+            action={<QuickButton kind="activity" activityType="call" matterId={matter.id} label={tt("logCall")} />}
+          />
+          {lastContact ? (
+            <CardBody className="flex gap-3">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary-soft-foreground">
+                <ActivityIcon type={lastContact.type} className="size-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-xs text-muted">
+                  <span className="font-medium text-foreground">{tt(`type.${lastContact.type as "call"}`)}</span> · {lastContact.authorName ?? tt("system")} ·{" "}
+                  {formatDateTime(new Date(lastContact.occurredAt), locale)}
+                </div>
+                <p className="mt-1 line-clamp-6 whitespace-pre-wrap break-words text-sm leading-relaxed">{lastContact.body}</p>
+              </div>
+            </CardBody>
+          ) : (
+            <EmptyState title={tt("noContact")} className="py-6" />
+          )}
+        </Card>
         {ab1482 && relativeDays(ab1482) > -1 ? (
           <div className="flex gap-3 rounded-card border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-foreground">
             <Info className="mt-0.5 size-4 shrink-0 text-warning" />
@@ -95,6 +140,22 @@ export async function OverviewTab({ data, locale }: { data: MatterDetail; locale
       </div>
 
       <div className="space-y-6">
+        <Card>
+          <CardHeader
+            icon={<History />}
+            title={tt("notesActivity")}
+            action={
+              <Button asChild variant="ghost" size="sm">
+                <Link href={`/matters/${matter.id}?tab=timeline`}>{tt("seeAll")}</Link>
+              </Button>
+            }
+          />
+          <CardBody className="space-y-4">
+            <TimelineComposer matterId={matter.id} compact />
+            <TimelineList entries={entries} matterId={matter.id} filterable compact limit={6} />
+          </CardBody>
+        </Card>
+
         <Card>
           <CardHeader
             icon={<CircleDollarSign />}

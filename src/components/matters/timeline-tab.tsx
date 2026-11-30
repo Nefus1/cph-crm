@@ -6,7 +6,7 @@ export function TimelineTab({ data }: { data: MatterDetail; locale: Locale }) {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <TimelineComposer matterId={data.matter.id} />
-      <TimelineList entries={data.activities.map((a) => ({ ...a.activity, authorName: a.authorName }))} />
+      <TimelineList filterable matterId={data.matter.id} entries={data.activities.map((a) => ({ ...a.activity, authorName: a.authorName }))} />
     </div>
   );
 }
