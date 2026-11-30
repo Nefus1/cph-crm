@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 
 export function MattersToolbar({ area, view, side, count }: { area: string; view: "list" | "board"; side?: string; count: number }) {
   const t = useTranslations("matters");
+  const tc = useTranslations("common");
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -58,7 +59,7 @@ export function MattersToolbar({ area, view, side, count }: { area: string; view
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-subtle" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("filterPlaceholder")} className="pl-8" />
           {q ? (
-            <button onClick={() => setQ("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-subtle hover:text-foreground" aria-label="Clear">
+            <button onClick={() => setQ("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-subtle hover:text-foreground" aria-label={tc("clear")}>
               <X className="size-4" />
             </button>
           ) : null}

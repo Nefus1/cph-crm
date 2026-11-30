@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 
 export function HolidayManager({ rows, isAdmin, locale }: { rows: { date: string; name: string }[]; isAdmin: boolean; locale: string }) {
   const t = useTranslations("settings");
+  const tc = useTranslations("common");
   const { pending, run } = useAction();
   const [date, setDate] = useState("");
   const [name, setName] = useState("");
@@ -43,7 +44,7 @@ export function HolidayManager({ rows, isAdmin, locale }: { rows: { date: string
             <span className="w-40 text-sm tabular-nums text-muted">{formatDate(r.date, locale, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}</span>
             <span className="flex-1 text-sm">{r.name}</span>
             {isAdmin ? (
-              <button className="rounded p-1 text-subtle opacity-0 hover:text-danger group-hover:opacity-100" aria-label="Delete" onClick={() => run(() => deleteHoliday(r.date))}>
+              <button className="rounded p-1 text-subtle opacity-0 hover:text-danger group-hover:opacity-100" aria-label={tc("delete")} onClick={() => run(() => deleteHoliday(r.date))}>
                 <Trash2 className="size-3.5" />
               </button>
             ) : null}
