@@ -96,6 +96,8 @@ export const taskInput = z.object({
   urgent: z.boolean().default(false),
 });
 
+export const EVENT_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+
 export const eventInput = z.object({
   matterId: uuidOrNull,
   kind: z.enum(["hearing", "deadline", "appointment"]),
@@ -103,7 +105,7 @@ export const eventInput = z.object({
   date: requiredDate,
   time: z
     .string()
-    .regex(/^\d{2}:\d{2}$/)
+    .regex(EVENT_TIME_PATTERN)
     .or(z.literal(""))
     .nullish()
     .transform((v) => (v ? v : null)),

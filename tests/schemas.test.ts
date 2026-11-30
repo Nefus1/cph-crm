@@ -27,12 +27,16 @@ describe("eventInput", () => {
     );
   });
 
-  it("accepts time 09:05", () => {
-    expect(eventInput.parse({ ...event, time: "09:05" }).time).toBe("09:05");
+  it.each(["00:00", "23:59", "09:05"])("accepts time %s", (time) => {
+    expect(eventInput.parse({ ...event, time }).time).toBe(time);
   });
 
   it.each(["", null, undefined])("normalizes time %j to null", (time) => {
     expect(eventInput.parse({ ...event, time }).time).toBeNull();
+  });
+
+  it.each(["24:00", "99:99", "12:60", "9:05", "12:5"])("rejects invalid time %s", (time) => {
+    expect(eventInput.safeParse({ ...event, time }).success).toBe(false);
   });
 });
 
