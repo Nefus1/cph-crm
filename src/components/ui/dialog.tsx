@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { useTranslations } from "next-intl";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +21,7 @@ export function DialogContent({
   description?: React.ReactNode;
   size?: "sm" | "md" | "lg" | "xl";
 }) {
+  const t = useTranslations("common");
   const widths = { sm: "max-w-sm", md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-4xl" };
   return (
     <DialogPrimitive.Portal>
@@ -41,7 +43,7 @@ export function DialogContent({
               <DialogPrimitive.Description className="sr-only">{typeof title === "string" ? title : ""}</DialogPrimitive.Description>
             )}
           </div>
-          <DialogPrimitive.Close className="-m-1 rounded-md p-1 text-muted hover:bg-surface-2 hover:text-foreground" aria-label="Close">
+          <DialogPrimitive.Close className="-m-1 rounded-md p-1 text-muted hover:bg-surface-2 hover:text-foreground" aria-label={t("close")}>
             <X className="size-4" />
           </DialogPrimitive.Close>
         </div>

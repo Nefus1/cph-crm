@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseLooseDate } from "@/lib/dates";
 import {
   cleanEmail,
   guessMatter,
@@ -113,8 +114,32 @@ describe("helpers", () => {
     expect(phoneDigits("+1 (310) 614-0806")).toBe("3106140806");
     expect(splitPhones("323-552-4257")).toEqual(["323-552-4257", ""]);
   });
+  it.each([
+    ["1/26/2023", "2023-01-26"],
+    ["12/11/2008", "2008-12-11"],
+    ["2023-01-26", "2023-01-26"],
+    ["2023-1-6", "2023-01-06"],
+    ["2/29/2024", "2024-02-29"],
+    ["1/1/00", "2000-01-01"],
+    ["3/4/99", "1999-03-04"],
+    ["1/26/2023 12:53:13", "2023-01-26"],
+    ["2023-1-6T12:00:00Z", "2023-01-06"],
+    ["0096-2-29", "0096-02-29"],
+  ])("parses import date %j as %s", (input, expected) => {
+    expect(parseLooseDate(input)).toBe(expected);
+  });
+  it.each([
+    "2/30/2023", "2/29/2023", "4/31/2023", "2023-13-45", "2023-02-30",
+    "0/5/2023", "0000-01-01", "2/29/0000", "1/1/0000", "", null, undefined,
+  ])("rejects invalid import date %j", (input) => {
+    expect(parseLooseDate(input)).toBeNull();
+  });
   it("family notes", () => {
     expect(parseFamilyNotes("2 kids, DOM 6/9/2012")).toEqual({ has_children: "yes", children_count: "2", date_of_marriage: "2012-06-09" });
+  });
+  it("only maps valid marriage dates from family notes", () => {
+    expect(parseFamilyNotes("DOM: 2/29/2020")).toEqual({ date_of_marriage: "2020-02-29" });
+    expect(parseFamilyNotes("DOM: 2/30/2020")).not.toHaveProperty("date_of_marriage");
   });
   it("status policy", () => {
     expect(statusFromText("", "2023-01-26", "age", "2026-09-29")).toBe("closed");
