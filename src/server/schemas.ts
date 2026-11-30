@@ -2,18 +2,24 @@ import { z } from "zod";
 import { PRACTICE_AREAS } from "@/config/practice-areas";
 
 const trimmed = (max = 500) => z.string().trim().max(max);
+
+function isCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+
+  const [year, month, day] = value.split("-").map(Number);
+  if (year < 1) return false;
+
+  // Date.UTC treats years 0–99 as 1900–1999. Moving forward 400 years preserves leap years.
+  const utcYear = year < 100 ? year + 400 : year;
+  const date = new Date(Date.UTC(utcYear, month - 1, day));
+  return date.getUTCFullYear() === utcYear && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
 const optionalDate = z
-  .union([
-    z
-      .string()
-      .trim()
-      .regex(/^\d{4}-\d{2}-\d{2}$/),
-    z.literal(""),
-    z.null(),
-  ])
+  .union([z.string().trim().refine(isCalendarDate), z.literal(""), z.null()])
   .optional()
   .transform((v) => (v ? v : null));
-const requiredDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date");
+const requiredDate = z.string().refine(isCalendarDate, "Invalid date");
 const uuidOrNull = z
   .string()
   .uuid()
