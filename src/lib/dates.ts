@@ -74,19 +74,31 @@ export function relativeDays(iso: string, today: string = todayISO()): number {
   return diffDaysISO(iso, today);
 }
 
+function isCalendarDate(year: number, month: number, day: number): boolean {
+  if (year === 0) return false;
+  // Shift early years by a Gregorian cycle to avoid Date.UTC's 1900 offset.
+  const utcYear = year < 100 ? year + 400 : year;
+  const date = new Date(Date.UTC(utcYear, month - 1, day));
+  return date.getUTCFullYear() === utcYear && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
 /** Loose date parser for imports: "1/26/2023", "12/11/2008", "2023-01-26". */
 export function parseLooseDate(input: string | null | undefined): string | null {
   const s = (input ?? "").trim();
   if (!s) return null;
   let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  if (m) {
+    if (!isCalendarDate(Number(m[1]), Number(m[2]), Number(m[3]))) return null;
+    return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  }
   m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
   if (m) {
     let y = Number(m[3]);
+    if (m[3].length === 4 && y === 0) return null;
     if (y < 100) y += y < 50 ? 2000 : 1900;
     const mm = Number(m[1]);
     const dd = Number(m[2]);
-    if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return null;
+    if (!isCalendarDate(y, mm, dd)) return null;
     return `${y}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
   }
   return null;
