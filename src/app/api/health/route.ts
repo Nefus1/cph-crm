@@ -3,6 +3,8 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { staff } from "@/db/schema";
 import { withTimeout } from "@/lib/with-timeout";
+import { getCurrentStaff } from "@/lib/auth";
+import { isHealthKey } from "@/lib/health-key";
 import { listActiveStaff } from "@/server/queries/staff";
 import { matterOptions } from "@/server/queries/matters";
 import { getSettings } from "@/server/queries/settings";
@@ -30,11 +32,32 @@ function describeUrl(name: string) {
 }
 
 /**
- * GET /api/health          → { ok: true } (the site is up)
- * GET /api/health?db=1     → also tests the database and Supabase Auth, with plain-English hints.
+ * The detailed report exposes the database host/user, raw errors and other sessions' SQL,
+ * so it needs the secret key or a signed-in admin. The key is the way in when the database
+ * is down and nobody can sign in.
+ */
+async function mayViewDiagnostics(request: NextRequest) {
+  if (isHealthKey(request.headers.get("x-health-key") ?? request.nextUrl.searchParams.get("key"))) return true;
+  try {
+    const me = await withTimeout(getCurrentStaff(), 8000, "timed out");
+    return me?.role === "admin";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * GET /api/health                → { ok: true } (the site is up) — public
+ * GET /api/health?db=1[&page=1]  → also tests the database and Supabase Auth, with plain-English hints.
+ *                                  Admins only, or with HEALTH_CHECK_SECRET as `?key=` / `x-health-key`.
  */
 export async function GET(request: NextRequest) {
   if (request.nextUrl.searchParams.get("db") !== "1") return NextResponse.json({ ok: true });
+  if (!(await mayViewDiagnostics(request)))
+    return NextResponse.json(
+      { ok: false, error: "Diagnostics are limited to administrators. Sign in as an admin, or add ?key=<HEALTH_CHECK_SECRET>." },
+      { status: 401, headers: { "cache-control": "no-store" } },
+    );
 
   const report: Record<string, unknown> = { DATABASE_URL: describeUrl("DATABASE_URL") };
 
