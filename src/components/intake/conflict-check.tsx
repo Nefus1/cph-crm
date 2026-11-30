@@ -11,6 +11,7 @@ import { ConflictResults } from "./conflict-panel";
 
 export function ConflictCheck() {
   const t = useTranslations("conflicts");
+  const tc = useTranslations("common");
   const [names, setNames] = useState<string[]>([""]);
   const [hits, setHits] = useState<ConflictHit[] | null>(null);
   const [checked, setChecked] = useState<string[]>([]);
@@ -36,7 +37,7 @@ export function ConflictCheck() {
               <div key={i} className="flex gap-2">
                 <Input autoFocus={i === 0} value={n} onChange={(e) => setNames((l) => l.map((x, j) => (j === i ? e.target.value : x)))} placeholder={i === 0 ? t("placeholderClient") : t("placeholderOther")} />
                 {names.length > 1 ? (
-                  <Button type="button" variant="ghost" size="icon" onClick={() => setNames((l) => l.filter((_, j) => j !== i))} aria-label="Remove">
+                  <Button type="button" variant="ghost" size="icon" onClick={() => setNames((l) => l.filter((_, j) => j !== i))} aria-label={tc("remove")}>
                     <X />
                   </Button>
                 ) : null}
