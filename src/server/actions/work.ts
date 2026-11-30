@@ -156,7 +156,7 @@ export async function updateEvent(id: string, raw: z.input<typeof eventInput>): 
   try {
     const me = await requireStaff();
     const e = eventInput.parse(raw);
-    const current = await db.query.events.findFirst({ where: eq(events.id, id) });
+    const current = await db.query.events.findFirst({ where: and(eq(events.id, id), isNull(events.deletedAt)) });
     if (!current) return { ok: false, error: "not_found" };
     const syncStatus = current.syncStatus === "off" ? await initialSyncStatus() : "pending";
     await db
@@ -184,7 +184,7 @@ export async function updateEvent(id: string, raw: z.input<typeof eventInput>): 
 export async function setEventStatus(id: string, status: "scheduled" | "done" | "continued" | "vacated"): Promise<ActionResult> {
   try {
     await requireStaff();
-    const current = await db.query.events.findFirst({ where: eq(events.id, id) });
+    const current = await db.query.events.findFirst({ where: and(eq(events.id, id), isNull(events.deletedAt)) });
     if (!current) return { ok: false, error: "not_found" };
     const syncStatus = current.syncStatus === "off" ? "off" : "pending";
     await db.update(events).set({ status, syncStatus }).where(eq(events.id, id));

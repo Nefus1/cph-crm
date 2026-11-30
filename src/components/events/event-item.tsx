@@ -34,6 +34,7 @@ export function EventItem({
 }) {
   const t = useTranslations("events");
   const tc = useTranslations("common");
+  const te = useTranslations("errors");
   const { locale, googleCalendar } = useAppData();
   const quick = useQuickActions();
   const [pending, start] = useTransition();
@@ -43,8 +44,10 @@ export function EventItem({
   const act = (fn: () => Promise<{ ok: boolean; error?: string }>, msg?: string) =>
     start(async () => {
       const r = await fn();
-      if (!r.ok) toast.error(r.error ?? "Error");
-      else if (msg) toast.success(msg);
+      if (!r.ok) {
+        const code = r.error ?? "unexpected";
+        toast.error(te.has(code as never) ? te(code as never) : code);
+      } else if (msg) toast.success(msg);
     });
 
   return (
