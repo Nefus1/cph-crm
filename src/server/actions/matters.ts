@@ -378,6 +378,11 @@ export async function setMatterStatus(id: string, status: "intake" | "active" | 
 export async function setMatterAssignee(id: string, assigneeId: string | null): Promise<ActionResult> {
   try {
     const me = await requireStaff();
+    const current = await db.query.matters.findFirst({ where: eq(matters.id, id) });
+    if (!current) return { ok: false, error: "not_found" };
+    if (assigneeId !== null && !(await db.query.staff.findFirst({ where: and(eq(staff.id, assigneeId), eq(staff.active, true)) }))) {
+      return { ok: false, error: "invalid_input" };
+    }
     await db.update(matters).set({ assigneeId }).where(eq(matters.id, id));
     await logActivity(db, {
       matterId: id,
