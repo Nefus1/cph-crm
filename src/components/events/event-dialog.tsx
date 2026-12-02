@@ -7,6 +7,7 @@ import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { MatterSelect } from "@/components/app/matter-select";
 import { useAction } from "@/components/app/use-action";
 import { createEvent, updateEvent } from "@/server/actions/work";
+import { EVENT_TIME_PATTERN } from "@/server/schemas";
 import { todayISO, weekdayISO } from "@/lib/dates";
 
 export interface EventDraft {
@@ -33,7 +34,7 @@ export function EventDialog({ open, onOpenChange, initial, lockMatter }: { open:
     kind: initial?.kind ?? "hearing",
     title: initial?.title ?? "",
     date: initial?.date ?? todayISO(),
-    time: initial?.time ?? "",
+    time: initial?.time && EVENT_TIME_PATTERN.test(initial.time) ? initial.time : "",
     durationMinutes: initial?.durationMinutes ?? 60,
     location: initial?.location ?? "",
     notes: initial?.notes ?? "",
